@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mənbə yoxlama</title>
+<style>
+:root{--n:#1b2a4a;--g:#a87f2a;--y:#1d7a4c;--q:#b3322b;--s:#8a5a00}
+*{box-sizing:border-box}body{margin:0;background:#f5f3ee;color:var(--n);font:17px/1.5 system-ui,"Segoe UI",Arial,sans-serif}
+main{max-width:780px;margin:auto;padding:32px 18px 60px}h1{font:700 34px/1.2 Cambria,Georgia,serif;margin:0 0 8px}p{margin:0 0 16px}
+textarea{width:100%;min-height:190px;padding:14px;border:2px solid var(--n);border-radius:12px;font:inherit;background:#fff;color:inherit;resize:vertical}
+button{font:inherit;font-weight:700;padding:12px 22px;border-radius:10px;border:2px solid var(--n);background:var(--n);color:#fff;cursor:pointer;margin:12px 8px 0 0}button.b{background:none;color:var(--n)}button:disabled{opacity:.5}
+#h{margin:18px 0;font-weight:700}ol{list-style:none;padding:0;margin:0}li{background:#fff;border-radius:12px;padding:14px 16px;margin:0 0 12px;border-left:7px solid #999;overflow-wrap:anywhere}
+li b{display:block}li.y{border-color:var(--y)}li.y b{color:var(--y)}li.q{border-color:var(--q)}li.q b{color:var(--q)}li.s{border-color:#d99a1c}li.s b{color:var(--s)}li small{display:block;margin-top:6px}a{color:var(--n)}footer{margin-top:28px;font-size:15px}
+</style></head><body><main>
+<h1>Bu mənbə həqiqətən var?</h1>
+<p>Ədəbiyyat siyahısını yapışdırın, hər mənbə ayrıca sətirdə olsun. Alət onları Crossref bazasında axtarır.</p>
+<label for="m">Mənbələr</label><textarea id="m"></textarea>
+<button id="go">Yoxla</button><button id="nu" class="b">Nümunə ilə sına</button>
+<div id="h" role="status"></div><ol id="r"></ol>
+<footer><p><strong>Bilmək vacibdir:</strong> "Tapılmadı" həmişə "uydurmadır" demək deyil. Azərbaycan və rus dilli nəşrlərin, kitabların bir çoxu bu bazada yoxdur. Belə mənbəni kitabxana kataloqunda və ya jurnalın saytında yoxlayın.</p><p>Yapışdırdığınız mənbələr yalnız axtarış üçün Crossref və doi.org xidmətlərinə göndərilir. Hazırladı: Ali Elm Mərkəzi, @alielm.az</p></footer>
+</main><script>
+const $=i=>document.getElementById(i),zz=ms=>new Promise(r=>setTimeout(r,ms));
+const NUM=`Watson, J. D., & Crick, F. H. C. (1953). Molecular Structure of Nucleic Acids: A Structure for Deoxyribose Nucleic Acid. Nature, 171, 737–738. https://doi.org/10.1038/171737a0
+Müəllif, A. (2023). Rəqəmsal təhsilin təsiri. Təhsil jurnalı, 12(3), 45–58. https://doi.org/10.9999/tj.2023.45
+Müəllif, B. (2021). Deep learning methods for wheat yield. https://doi.org/10.1038/171737a0`;
+const soz=s=>(s||'').replace(/<[^>]+>/g,' ').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').match(/[\p{L}\p{N}]{3,}/gu)||[];
+const pay=(ad,mt)=>{const a=[...new Set(soz(ad))],m=new Set(soz(mt));return a.length?a.filter(x=>m.has(x)).length/a.length:0};
+async function al(u){for(let i=0;i<3;i++){const r=await fetch(u);if(r.status==429){await zz(2500*(i+1));continue}if(r.status==404)return null;if(!r.ok)throw Error(r.status);return r.json()}throw Error(429)}
+const ad=w=>(w.title&&w.title[0])||'(başlıqsız)',il=w=>w.issued?.['date-parts']?.[0]?.[0]||'';
+async function yoxla(s){
+  const m=s.match(/10\.\d{4,9}\/[^\s"<>]+/i);
+  if(m){let d=m[0].replace(/[.,;:\]}]+$/,'');if(!d.includes('('))d=d.replace(/\)+$/,'');
+    const j=await al('https://api.crossref.org/works/'+encodeURIComponent(d));
+    if(j){const w=j.message,p=pay(ad(w),s);return p>=.6?['y','Tapıldı',`${ad(w)} (${il(w)})`,d]:['q','DOI başqa işə aiddir',`Bu DOI-nin sahibi: ${ad(w)} (${il(w)})`,d]}
+    const h=await al('https://doi.org/api/handles/'+d.split('/').map(encodeURIComponent).join('/'));
+    return h&&h.responseCode==1?['s','DOI var, amma Crossref-də deyil','Linki açıb başlığı özünüz tutuşdurun.',d]:['q','DOI mövcud deyil','DOI səhv yazılıb və ya uydurulub. Mənbəni başlığı ilə axtarın.',null]}
+  const j=await al('https://api.crossref.org/works?rows=5&select=DOI,title,issued&query.bibliographic='+encodeURIComponent(s.slice(0,400)));
+  const e=j.message.items.map(w=>[soz(ad(w)).length>2?pay(ad(w),s):0,w]).sort((a,b)=>b[0]-a[0])[0];
+  return e&&e[0]>=.85?['y','Oxşar mənbə tapıldı',`${ad(e[1])} (${il(e[1])}). Müəllifi və ili tutuşdurun.`,e[1].DOI]:['s','Tapılmadı, əl ilə yoxlayın','Bu bazada belə başlıq görünmür.',null];
+}
+async function basla(){
+  const L=$('m').value.split('\n').map(x=>x.trim()).filter(x=>x.length>8);$('r').textContent='';if(!L.length){$('h').textContent='Əvvəlcə ən azı bir mənbə yapışdırın.';return}
+  $('go').disabled=$('nu').disabled=true;const n={y:0,s:0,q:0};
+  for(let i=0;i<L.length;i++){$('h').textContent=`Yoxlanılır: ${i+1} / ${L.length}`;let v;try{v=await yoxla(L[i])}catch(e){v=['s','Yoxlamaq alınmadı','İnternet bağlantısını yoxlayın və bir azdan təkrar cəhd edin.',null]}
+    n[v[0]]++;const li=document.createElement('li');li.className=v[0];const b=document.createElement('b');b.textContent=v[1];const t=document.createElement('span');t.textContent=L[i];const k=document.createElement('small');k.textContent=v[2]+' ';if(v[3]){const a=document.createElement('a');a.href='https://doi.org/'+encodeURI(v[3]);a.target='_blank';a.rel='noopener';a.textContent='Aç';k.append(a)}li.append(b,t,k);$('r').append(li);if(i<L.length-1)await zz(1100)}
+  $('h').textContent=`Bitdi. Tapıldı: ${n.y}, əl ilə yoxlanmalı: ${n.s}, problemli: ${n.q}`;$('go').disabled=$('nu').disabled=false}
+$('go').onclick=basla;$('nu').onclick=()=>{$('m').value=NUM;basla()};
+if(location.hash=='#numune')$('nu').click();
+</script></body></html>
